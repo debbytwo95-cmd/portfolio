@@ -1,0 +1,19 @@
+{
+  "name": "evelyn-gao-portfolio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "UI designer portfolio",
+  "scripts": {
+    "images": "node scripts/images.cjs",
+    "build": "node scripts/build.cjs",
+    "preview": "node scripts/serve.cjs",
+    "check": "node scripts/check.cjs",
+    "test": "npm run build && npm run check"
+  },
+  "devDependencies": {
+    "subset-font": "^2.10.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

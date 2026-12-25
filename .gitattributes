@@ -1,0 +1,13 @@
+# 文本统一用 LF 换行，跨系统、跨编辑器和 AI 工具修改时不产生无意义的整行差异
+* text=auto eol=lf
+
+# 二进制文件
+*.webp binary
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.avif binary
+*.gif binary
+*.ttf binary
+*.woff2 binary
+*.zip binary
