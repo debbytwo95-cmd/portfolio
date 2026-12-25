@@ -91,4 +91,6 @@ dist/                   构建产物，部署时上传；**不要手改，也不
 
 ## 部署
 
-`npm run build` 后，把 `dist/` 整个文件夹上传到任意静态托管（Netlify、Vercel、GitHub Pages、对象存储 + CDN 等），无需服务器端代码。
+推送到 GitHub 的 `main` 分支后，`.github/workflows/deploy.yml` 会自动构建并发布到 GitHub Pages（只构建不检查，所以推送前必须在本机跑过 `npm test`）。
+站点在子路径（`用户名.github.io/仓库名/`）下运行，所有资源路径必须保持相对路径，不要写以 `/` 开头的绝对路径。
+也可以把 `npm run build` 生成的 `dist/` 上传到任意静态托管。
