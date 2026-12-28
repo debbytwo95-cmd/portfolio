@@ -34,10 +34,10 @@ section[id]{scroll-margin-top:5rem}
 .ti:nth-child(5n){background:linear-gradient(135deg,#e0edb4,#a3b973)}
 .ti:nth-child(7n){background:linear-gradient(135deg,#ecd6c5,#bb9a83)}
 .hero-block{position:relative;text-align:center;padding:1rem;transform-origin:center}
-.hero h1{font-family:"Urbanist",var(--display);font-weight:600;letter-spacing:-.02em;line-height:1}
+.hero h1{--hero-title-size:min(10vw,calc(8vw + 1rem),12svh);font-family:"Urbanist",var(--display);font-weight:600;letter-spacing:-.02em;line-height:1}
 .hero-hello,.hero-introduction{display:block;white-space:nowrap}
-.hero-hello{font-size:min(134px,12.75vw)}
-.hero-introduction{font-size:min(144px,13.70vw)}
+.hero-hello{font-size:calc(var(--hero-title-size) * 134 / 144)}
+.hero-introduction{font-size:var(--hero-title-size)}
 .hero-introduction em{font-family:"Times New Roman",Times,serif;font-weight:400;font-style:italic}
 .hero .cn{margin-top:clamp(1.1rem,3.2svh,2.25rem)}
 .scroll-link{display:inline-flex;gap:.65rem;align-items:center;margin-top:clamp(1.75rem,4svh,3rem);font: .75rem var(--ui)}

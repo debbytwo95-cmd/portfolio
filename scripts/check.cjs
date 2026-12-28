@@ -101,27 +101,41 @@ const { openChrome } = require('./chrome.cjs');
     }
     assert.deepEqual(await evaluate("['#about-title','#work-title','#clients-title','#contact-title'].map(s=>getComputedStyle(document.querySelector(s)).fontStyle)"), Array(4).fill('normal'));
     assert.equal(await evaluate("getComputedStyle(document.querySelector('#intro-title em')).fontStyle"), 'italic');
-    assert.deepEqual(await evaluate("['.hero-hello','.hero-im','.hero-introduction em'].map(s=>getComputedStyle(document.querySelector(s)).fontSize)"), ['134px', '144px', '144px']);
+    const [helloSize, imSize, nameSize] = await evaluate("['.hero-hello','.hero-im','.hero-introduction em'].map(s=>parseFloat(getComputedStyle(document.querySelector(s)).fontSize))");
+    assert.equal(imSize, nameSize);
+    assert.ok(Math.abs(helloSize - nameSize * 134 / 144) < .01, 'hero title keeps the size ratio between lines');
     assert.equal(await evaluate("getComputedStyle(document.querySelector('.hero-introduction em')).fontStyle"), 'italic');
-    for (const width of [1440, 390, 320]) {
-      await setViewport(width);
+    const heroTitleSize = () => evaluate("parseFloat(getComputedStyle(document.querySelector('.hero-introduction')).fontSize)");
+    let previousHeroTitleSize = 0;
+    for (const [width, height] of [[320, 700], [375, 812], [390, 844], [768, 1024], [1440, 900], [1728, 1117], [1920, 1200], [2560, 1700]]) {
+      await setViewport(width, height);
       await delay(100);
-      assert.ok(await evaluate("['.hero-hello','.hero-introduction'].every(s=>{const r=document.createRange();r.selectNodeContents(document.querySelector(s));const box=r.getBoundingClientRect();return box.left>=0 && box.right<=innerWidth;})"), 'hero title fits at ' + width + 'px');
+      const size = await heroTitleSize();
+      assert.ok(size > previousHeroTitleSize, 'hero title grows with the viewport at ' + width + 'px');
+      previousHeroTitleSize = size;
+      assert.ok(await evaluate("['.hero-hello','.hero-introduction'].every(s=>{const r=document.createRange();r.selectNodeContents(document.querySelector(s));const box=r.getBoundingClientRect();return box.left>=16 && box.right<=innerWidth-16;})"), 'hero title fits at ' + width + 'px');
       assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'no horizontal overflow at ' + width + 'px');
     }
-    // 第二屏 “No perfect design,” 必须单行且不超出文字区域（2560×1700 时字号达到上限）。
-    for (const [width, height] of [[2560, 1700], [1920, 1080], [1440, 900], [768, 1024], [390, 844], [320, 700]]) {
+    await setViewport(1728, 1117);
+    await delay(100);
+    const laptopTitleSize = await heroTitleSize();
+    assert.ok(Math.abs(laptopTitleSize - 134.04) < .01, 'hero title size at 1728×1117');
+    await setViewport(1728, 600);
+    await delay(100);
+    assert.ok(await heroTitleSize() < laptopTitleSize, 'hero title shrinks in a shorter viewport at the same width');
+    // 第二屏 “No Perfect Design,” 必须单行且不超出文字区域（2560×1700 时字号达到上限）。
+    for (const [width, height] of [[2560, 1700], [1920, 1080], [1440, 900], [768, 1024], [390, 844], [375, 812], [320, 700]]) {
       await setViewport(width, height);
       await delay(100);
       assert.ok(await evaluate(`(() => {
         const line = document.querySelector('.practice h2 .nowrap'), box = document.querySelector('.practice');
         const r = line.getBoundingClientRect(), b = box.getBoundingClientRect(), pad = parseFloat(getComputedStyle(box).paddingLeft);
-        return r.height < parseFloat(getComputedStyle(line.parentElement).fontSize) * 1.5 && r.left >= b.left + pad - 1 && r.right <= b.right - pad + 1;
-      })()`), 'No perfect design fits on one line at ' + width + 'x' + height);
+        return line.textContent === 'No Perfect Design,' && r.height < parseFloat(getComputedStyle(line.parentElement).fontSize) * 1.5 && r.left >= b.left + pad - 1 && r.right <= b.right - pad + 1;
+      })()`), 'No Perfect Design fits on one line at ' + width + 'x' + height);
       const titleSizes = await evaluate("['#intro-title','.practice h2','#about-title','#work-title','#clients-title','#contact-title'].map(s=>getComputedStyle(document.querySelector(s)).fontSize)");
       assert.equal(new Set(titleSizes).size, 1, 'section titles share one size at ' + width + 'x' + height + ': ' + titleSizes);
     }
-    console.log('✓ content, tunnel and second-screen images by shape, web fonts, hero sizes, title fit at 1440 / 390 / 320px, single-line practice headline and equal section title sizes 320–2560px');
+    console.log('✓ content, tunnel and second-screen images by shape, web fonts, responsive hero title sizes, single-line practice headline and equal section title sizes 320–2560px');
 
     // ---- 首屏入场过渡 ----
     await setViewport(1440, 900);
