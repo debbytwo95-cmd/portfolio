@@ -1,6 +1,8 @@
 // 自动检查：用无界面 Chrome 打开 dist/，验证字体、布局、动效时间轴和交互。
 // 运行：npm run check（先 npm run build）。Chrome 的启动方式见 chrome.cjs。
 const assert = require('node:assert/strict');
+const { readdirSync } = require('node:fs');
+const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { start } = require('./serve.cjs');
 const { openChrome } = require('./chrome.cjs');
@@ -39,10 +41,9 @@ const { openChrome } = require('./chrome.cjs');
     const setViewport = (width, height = 844) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
     const load = async () => {
       await send('Page.navigate', { url });
-      for (let count = 0; count < 50 && !(await evaluate("document.readyState === 'complete' && document.querySelectorAll('.project').length > 0").catch(() => false)); count++) await delay(100);
+      for (let count = 0; count < 50 && !(await evaluate("document.readyState === 'complete' && Boolean(document.querySelector('#work-gallery')?.libraryComponent)").catch(() => false)); count++) await delay(100);
       await evaluate('document.fonts.ready.then(() => true)');
     };
-    const projectCount = () => evaluate('content.projects.length');
 
     await send('Runtime.enable');
     await send('Page.enable');
@@ -53,40 +54,97 @@ const { openChrome } = require('./chrome.cjs');
     await load();
 
     // ---- 内容与字体 ----
-    assert.equal(await evaluate("document.querySelectorAll('.project').length"), await projectCount());
+    assert.equal(await evaluate("document.querySelector('#work-title').textContent"), 'Works');
+    const workTitles = readdirSync(path.join(__dirname, '..', 'src', 'images', 'works'))
+      .filter((file) => /\.(avif|gif|jpe?g|png|webp)$/i.test(file))
+      .sort((a, b) => a.localeCompare(b, 'zh-CN')).map((file) => path.parse(file).name);
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('#work-gallery .arc-flow-list li')].map(item=>item.textContent)"), workTitles);
+    assert.ok(await evaluate("['webgl','canvas2d'].includes(document.querySelector('#work-gallery').dataset.renderer)"), 'the work gallery has a renderer');
+    assert.deepEqual(await evaluate("document.querySelector('#work-gallery').libraryComponent.getConfig()"), {
+      cardWidth: 560, cardHeight: 357, gap: 16, curvature: 53, corner: 16,
+      momentum: 60, smoothing: 14, dragSpeed: 100, wheelSpeed: 100,
+      autoIntro: false, autoScroll: true, speed: 60, direction: 'right', clickOpen: true, pauseOnHover: true,
+      introDuration: 42, introRing: 190, introCard: 120,
+    });
     assert.equal(await evaluate("document.querySelectorAll('#client-rail .marquee-group:first-child .logo-tile').length"), await evaluate('content.companies.length'));
     assert.ok(await evaluate("document.querySelectorAll('.ti').length > 20"), 'tunnel images rendered');
     // 首屏图片按比例分配：竖图只进竖方块、横图只进横方块、方图只进方块；空组保持占位色。
     const tunnelAssignment = await evaluate(`(() => {
       const svg = (id) => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' id='" + id + "'/%3E";
       const shapeOf = (src) => src.includes("id='p") ? 'portrait' : src.includes("id='l") ? 'landscape' : 'square';
-      const read = () => imgs.map((image) => ({ shape: tunnelShape(image.aspect), src: image.el.style.backgroundImage }));
+      const read = () => imgs.map((image) => ({ shape: tunnelShape(image.aspect), src: image.el.firstElementChild?.getAttribute('src') || '' }));
       assignTunnelImages({ portrait: [svg('p1'), svg('p2')], landscape: [svg('l1')], square: [svg('s1')] });
       const full = read();
+      const uncropped = imgs.every(({ el }) => {
+        const image = el.firstElementChild;
+        if (!image) return false;
+        const style = getComputedStyle(image);
+        return style.objectFit === 'contain' && style.maxWidth === '100%' && style.maxHeight === '100%';
+      });
       assignTunnelImages({ portrait: [svg('p1')] });
       const partial = read();
+      const landscapeSlots = full.filter(({ shape }) => shape === 'landscape').length;
+      const overflow = Array.from({ length: landscapeSlots + 1 }, (_, index) => svg('l' + index));
+      assignTunnelImages({ landscape: overflow });
+      const beforeCycle = read();
+      const phase = tunnel.P;
+      tunnel.P += 1;
+      rotateTunnelImages();
+      const afterCycle = read();
+      tunnel.P = phase;
       assignTunnelImages(content.tunnelImages || []);
       return {
         matched: full.every(({ shape, src }) => shapeOf(src) === shape),
+        uncropped,
         portraitsAlternate: new Set(full.filter(({ shape }) => shape === 'portrait').map(({ src }) => src)).size === 2,
         emptyGroupsKeepPlaceholder: partial.every(({ shape, src }) => shape === 'portrait' ? src.includes("id='p1'") : src === ''),
+        overflowAppearsOnNextCycle: !beforeCycle.some(({ src }) => src.includes("id='l" + landscapeSlots + "'"))
+          && afterCycle.some(({ shape, src }) => shape === 'landscape' && src.includes("id='l" + landscapeSlots + "'")),
         contentApplied: read().every(({ shape, src }) => {
           const list = Array.isArray(content.tunnelImages) ? content.tunnelImages : content.tunnelImages[shape] || [];
-          return list.length ? list.some((file) => src.includes(JSON.stringify(file).slice(1, -1))) : src === '';
+          return list.length ? list.includes(src) : src === '';
         }),
       };
     })()`);
     const introImages = await evaluate(`(() => {
-      const all = Object.values(content.tunnelImages).flat();
       const decor = [...document.querySelectorAll('.intro-grid .tile:not(.photo)')].filter((tile) => tile.offsetWidth);
-      const files = decor.map((tile) => all.find((file) => tile.style.backgroundImage.includes(JSON.stringify(file).slice(1, -1))));
-      return { allFilled: files.every(Boolean), unique: new Set(files).size === files.length, photoUntouched: document.querySelector('#intro-photo').style.backgroundImage === '' };
+      const read = () => decor.map((tile) => tile.querySelector('img')?.getAttribute('src'));
+      const portrait = document.querySelector('#intro-photo');
+      const portraitImage = portrait.firstElementChild;
+      const radius = getComputedStyle(portrait).borderTopLeftRadius;
+      const selection = content.introImages;
+      content.introImages = {};
+      assignIntroImages();
+      const automatic = read();
+      const fullImages = decor.every((tile) => {
+        const image = tile.querySelector('img');
+        if (!image) return false;
+        const style = getComputedStyle(image);
+        return style.objectFit === 'contain' && style.maxWidth === '100%' && style.maxHeight === '100%';
+      });
+      const rounded = radius !== '0px' && [...document.querySelectorAll('img,.ti,.tile,.portrait,.portrait-flight,.logo-tile')]
+        .every((element) => getComputedStyle(element).borderTopLeftRadius === radius);
+      const target = decor.at(-1);
+      const file = automatic[0];
+      content.introImages = { [target.dataset.introImage]: file };
+      assignIntroImages();
+      const withSelection = read();
+      content.introImages = selection;
+      assignIntroImages();
+      return {
+        allFilled: automatic.every(Boolean),
+        unique: new Set(automatic).size === automatic.length,
+        fullImages,
+        rounded,
+        selectionStaysInPlace: withSelection.at(-1) === file && !withSelection.slice(0, -1).includes(file),
+        photoUntouched: portrait.firstElementChild === portraitImage,
+      };
     })()`);
-    assert.deepEqual(introImages, { allFilled: true, unique: true, photoUntouched: true }, 'second screen tiles use distinct work images');
-    assert.deepEqual(tunnelAssignment, { matched: true, portraitsAlternate: true, emptyGroupsKeepPlaceholder: true, contentApplied: true }, 'tunnel images assigned by shape');
+    assert.deepEqual(introImages, { allFilled: true, unique: true, fullImages: true, rounded: true, selectionStaysInPlace: true, photoUntouched: true }, 'second screen tiles display complete, rounded images and respect selected positions');
+    assert.deepEqual(tunnelAssignment, { matched: true, uncropped: true, portraitsAlternate: true, emptyGroupsKeepPlaceholder: true, overflowAppearsOnNextCycle: true, contentApplied: true }, 'tunnel images keep their proportions and rotate by shape');
     assert.equal(await evaluate("document.querySelector('#email').getAttribute('href')"), await evaluate("'mailto:' + content.email"));
     const { root } = await send('DOM.getDocument');
-    for (const [selector, family] of [['.hero-hello', 'Urbanist'], ['.hero-im', 'Urbanist'], ['.header nav a', 'Inter'], ['.wordmark', 'Stack Sans Headline'], ['#intro-title', 'Urbanist']]) {
+    for (const [selector, family] of [['.hero-hello', 'Urbanist'], ['.hero-im', 'Urbanist'], ['.header .nav-label-en', 'Inter'], ['.wordmark', 'Stack Sans Headline'], ['#intro-title', 'Urbanist'], ['.practice .title-upright', 'Urbanist'], ['.about-title-lead', 'Urbanist'], ['#about-title .title-upright', 'Urbanist'], ['#work-title', 'Urbanist'], ['#clients-title', 'Urbanist'], ['#contact-title', 'Urbanist']]) {
       const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector });
       const { fonts } = await send('CSS.getPlatformFontsForNode', { nodeId });
       const compact = family.replace(/ /g, '');
@@ -94,13 +152,15 @@ const { openChrome } = require('./chrome.cjs');
         && (font.familyName.startsWith(family) || font.postScriptName.startsWith(compact))), 'web font for ' + selector + ': ' + JSON.stringify(fonts));
     }
     // 首屏斜体名字和其他板块标题使用系统自带的 Times New Roman。
-    for (const selector of ['.hero-introduction em', '#intro-title em', '#about-title', '#work-title', '#clients-title', '#contact-title']) {
+    for (const selector of ['.hero-introduction em', '#intro-title em', '.practice em', '#about-title em', '#contact-title em']) {
       const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector });
       const { fonts } = await send('CSS.getPlatformFontsForNode', { nodeId });
       assert.ok(fonts.some((font) => font.familyName.includes('Times New Roman') && font.glyphCount > 0), selector + ': ' + JSON.stringify(fonts));
     }
     assert.deepEqual(await evaluate("['#about-title','#work-title','#clients-title','#contact-title'].map(s=>getComputedStyle(document.querySelector(s)).fontStyle)"), Array(4).fill('normal'));
-    assert.equal(await evaluate("getComputedStyle(document.querySelector('#intro-title em')).fontStyle"), 'italic');
+    assert.equal(await evaluate("document.querySelector('#about-title').textContent"), 'Designing Interfaces that Make Sense.');
+    assert.ok(await evaluate("[...document.querySelectorAll('body, .cn, .cta, .scroll-link b')].every(node => getComputedStyle(node).fontSize === '15px')"), 'body text, Chinese copy, contact button and scroll arrow use 15px');
+    assert.deepEqual(await evaluate("['#intro-title em','.practice .title-upright','.practice em','#about-title .title-upright','#about-title em','#contact-title em'].map(s=>getComputedStyle(document.querySelector(s)).fontStyle)"), ['italic', 'normal', 'italic', 'normal', 'italic', 'italic']);
     const [helloSize, imSize, nameSize] = await evaluate("['.hero-hello','.hero-im','.hero-introduction em'].map(s=>parseFloat(getComputedStyle(document.querySelector(s)).fontSize))");
     assert.equal(imSize, nameSize);
     assert.ok(Math.abs(helloSize - nameSize * 134 / 144) < .01, 'hero title keeps the size ratio between lines');
@@ -134,6 +194,8 @@ const { openChrome } = require('./chrome.cjs');
       })()`), 'No Perfect Design fits on one line at ' + width + 'x' + height);
       const titleSizes = await evaluate("['#intro-title','.practice h2','#about-title','#work-title','#clients-title','#contact-title'].map(s=>getComputedStyle(document.querySelector(s)).fontSize)");
       assert.equal(new Set(titleSizes).size, 1, 'section titles share one size at ' + width + 'x' + height + ': ' + titleSizes);
+      const storyTitleStyles = await evaluate("['#intro-title','.practice h2','#about-title'].map(s=>{const style=getComputedStyle(document.querySelector(s));return [style.lineHeight,style.color].join(' ');})");
+      assert.equal(new Set(storyTitleStyles).size, 1, 'story and About titles share line height and color at ' + width + 'x' + height);
     }
     console.log('✓ content, tunnel and second-screen images by shape, web fonts, responsive hero title sizes, single-line practice headline and equal section title sizes 320–2560px');
 
@@ -156,16 +218,22 @@ const { openChrome } = require('./chrome.cjs');
     // ---- 滚动叙事 ----
     const inspectStory = async (position, pause) => {
       if (position > 5225) position = 5225 + (position - 5225) * 1000 / 3150;
-      await evaluate("window.scrollTo({top:document.querySelector('.intro-track').offsetTop + .7 * U * " + position + ",behavior:'instant'})");
-      await delay(pause);
-      return evaluate(`(() => {
+      return evaluate(`new Promise((resolve) => {
+        window.scrollTo({ top: document.querySelector('.intro-track').offsetTop + .7 * U * ${position}, behavior: 'instant' });
         const style = s => getComputedStyle(document.querySelector(s));
-        return {
-          first: +style('.intro-copy').opacity, next: +style('.practice').opacity,
-          nextVisible: style('.practice').visibility, bg: +style('.intro-grid .tile').opacity,
-          gridY: style('.intro-grid .tile').translate, originalY: style('.intro-copy').translate
+        const deadline = performance.now() + ${pause};
+        let overlapping = false;
+        const sample = (now) => {
+          const first = style('.intro-copy'), next = style('.practice'), grid = style('.intro-grid .tile');
+          overlapping ||= +first.opacity > .001 && +next.opacity > .001 && next.visibility === 'visible';
+          if (now < deadline) { requestAnimationFrame(sample); return; }
+          resolve({
+            first: +first.opacity, next: +next.opacity, nextVisible: next.visibility, bg: +grid.opacity,
+            gridY: grid.translate, originalY: first.translate, overlapping
+          });
         };
-      })()`);
+        requestAnimationFrame(sample);
+      })`);
     };
     const early = await inspectStory(920, 190);
     assert.ok(early.first > .5 && early.first < 1 && early.nextVisible === 'hidden');
@@ -173,6 +241,7 @@ const { openChrome } = require('./chrome.cjs');
     const middle = await inspectStory(4400, 1200);
     assert.ok(await evaluate("Math.abs(document.querySelector('#intro').getBoundingClientRect().top) < 1 && document.querySelector('#intro').getBoundingClientRect().bottom >= innerHeight - 1"), 'pinned second screen fills the viewport');
     assert.ok(middle.first < .001 && middle.next > .99);
+    assert.ok(!middle.overlapping, 'story copy never overlaps while scrolling down');
     assert.ok(middle.bg < early.bg * .5 && middle.bg > 0);
     const leaving = await inspectStory(5500, 150);
     assert.ok(leaving.next < .55 && leaving.bg < middle.bg);
@@ -180,6 +249,10 @@ const { openChrome } = require('./chrome.cjs');
     assert.ok(gone.bg < .001 && gone.nextVisible === 'hidden');
     const reverse = await inspectStory(920, 1200);
     assert.ok(reverse.first > .5 && reverse.nextVisible === 'hidden');
+    const settledPractice = await inspectStory(4400, 1200);
+    assert.ok(settledPractice.next > .99);
+    const fastReverse = await inspectStory(920, 650);
+    assert.ok(!fastReverse.overlapping && fastReverse.first > .5 && fastReverse.nextVisible === 'hidden', 'story copy hands off cleanly during a fast upward scroll');
     console.log('✓ scroll story copy and grid fade (forward and reverse)');
 
     // ---- 人像飞入 ----
@@ -210,7 +283,7 @@ const { openChrome } = require('./chrome.cjs');
     assert.ok(await evaluate("!document.querySelector('.portrait-flight').hidden"), 'portrait transfer reverses with scrolling');
     console.log('✓ portrait flight into About (forward and reverse)');
 
-    // ---- 点击入口、视差、横向列表、项目弹窗 ----
+    // ---- 点击入口、视差、弧流画廊 ----
     await evaluate("window.scrollTo({top:0,behavior:'instant'})");
     await delay(100);
     await evaluate("document.querySelector('.scroll-link').click()");
@@ -220,12 +293,64 @@ const { openChrome } = require('./chrome.cjs');
     const rect = JSON.parse(await evaluate("JSON.stringify(document.querySelector('#intro-photo').getBoundingClientRect())"));
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.floor(rect.x + rect.width / 2), y: Math.floor(rect.y + rect.height / 2) });
     assert.notEqual(await evaluate("document.querySelector('#intro-photo').style.getPropertyValue('--mx')"), '');
-    assert.equal(await evaluate("document.querySelector('#work-title').textContent"), 'Works');
-    assert.ok(await evaluate("innerWidth === document.documentElement.clientWidth && [...document.querySelectorAll('.rail')].every((rail) => rail.offsetHeight - rail.clientHeight === 0)"), 'no visible scrollbars');
-    assert.ok(await evaluate("document.getElementById('project-rail').scrollWidth > document.getElementById('project-rail').clientWidth"));
-    await evaluate(`document.querySelector('[aria-controls="project-rail"][data-direction="1"]').click()`);
-    await delay(650);
-    assert.ok(await evaluate("document.getElementById('project-rail').scrollLeft > 0"));
+    assert.ok(await evaluate("innerWidth === document.documentElement.clientWidth"), 'no visible scrollbars');
+    const galleryState = () => evaluate("document.querySelector('#work-gallery').libraryComponent.inspect()");
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2 });
+    await evaluate("document.querySelector('#work-gallery').scrollIntoView({ block:'center', behavior:'instant' })");
+    await delay(100);
+    const galleryStart = await galleryState();
+    await delay(260);
+    assert.ok((await galleryState()).scroll < galleryStart.scroll - 1, 'the work gallery flows to the right');
+    const dispatchHover = (type, spot) => evaluate(`(() => {
+      const gallery = document.querySelector('#work-gallery'), box = gallery.getBoundingClientRect();
+      const api = gallery.libraryComponent;
+      if ('${spot}' === 'gap') api.reset();
+      const { pitch, scroll } = api.inspect();
+      const x = box.left + box.width / 2 - ('${spot}' === 'card' ? scroll - Math.round(scroll / pitch) * pitch : 0);
+      const y = box.top + ('${spot}' === 'blank' ? 1 : box.height / 2);
+      gallery.dispatchEvent(new PointerEvent('${type}',{ pointerType:'mouse', clientX:x, clientY:y }));
+      return api.inspect().hovering;
+    })()`);
+    assert.equal(await dispatchHover('pointerenter', 'blank'), false);
+    const blankScroll = (await galleryState()).scroll;
+    await delay(150);
+    assert.ok((await galleryState()).scroll < blankScroll, 'the work gallery flows while hovering over blank space');
+    assert.equal(await dispatchHover('pointermove', 'card'), true);
+    const hoverScroll = (await galleryState()).scroll;
+    await delay(150);
+    assert.equal((await galleryState()).scroll, hoverScroll, 'the work gallery pauses on a visible card');
+    await dispatchHover('pointermove', 'blank');
+    await delay(150);
+    assert.ok((await galleryState()).scroll < hoverScroll, 'the work gallery resumes in blank space without leaving the section');
+    assert.equal(await dispatchHover('pointermove', 'gap'), false, 'the gap between cards does not pause the work gallery');
+    await dispatchHover('pointerleave', 'blank');
+    const galleryInput = await evaluate(`(() => {
+      const work = document.querySelector('#work-gallery'), gallery = work.libraryComponent;
+      gallery.update({ autoScroll:false }); gallery.reset();
+      const { scroll, pitch } = gallery.inspect(), box = work.getBoundingClientRect();
+      const wheel = (y, extra = {}) => !work.dispatchEvent(new WheelEvent('wheel', {
+        cancelable:true, bubbles:true, deltaY:60, clientX:box.left + box.width / 2, clientY:y, ...extra,
+      }));
+      const y = box.top + box.height / 2;
+      const behavior = { centered:scroll === pitch / 2, outside:wheel(box.top + 1), zoom:wheel(y,{ctrlKey:true}), inside:wheel(y) };
+      work.dispatchEvent(new KeyboardEvent('keydown',{ key:'Home', cancelable:true }));
+      work.dispatchEvent(new KeyboardEvent('keydown',{ key:'ArrowRight', cancelable:true }));
+      return { ...behavior, next:gallery.inspect().target === pitch * 1.5 };
+    })()`);
+    assert.deepEqual(galleryInput, { centered:true, outside:false, zoom:false, inside:true, next:true });
+    await evaluate(`(() => {
+      const work = document.querySelector('#work-gallery'), gallery = work.libraryComponent;
+      gallery.reset();
+      const box = work.getBoundingClientRect(), { pitch } = gallery.inspect();
+      const pointer = { pointerId:1, pointerType:'mouse', button:0, clientX:box.left + (box.width - pitch) / 2, clientY:box.top + box.height / 2 };
+      work.dispatchEvent(new PointerEvent('pointerdown',pointer));
+      work.dispatchEvent(new PointerEvent('pointerup',pointer));
+    })()`);
+    assert.ok(await evaluate("document.querySelector('#work-detail').open && document.activeElement.matches('#work-detail button')"), 'opening a card moves focus to the project dialog');
+    assert.equal(await evaluate("document.querySelector('#work-detail-title').textContent"), workTitles[0]);
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await delay(150);
+    assert.ok(await evaluate("!document.querySelector('#work-detail').open && document.activeElement.id === 'work-gallery'"), 'the project dialog closes and restores focus');
     // 合作公司自动轮播：铺满宽度、一直向左移动、首尾无缝，两侧有渐变遮罩，没有翻页箭头。
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2 }); // 鼠标移开，悬停会暂停轮播
     await evaluate("document.querySelector('#clients').scrollIntoView({behavior:'instant'})");
@@ -245,16 +370,10 @@ const { openChrome } = require('./chrome.cjs');
     assert.ok(marqueeMoved < marqueeStart.x - 5, 'partner logos scroll left');
     delete marqueeStart.x;
     assert.deepEqual(marqueeStart, { covers: true, seamless: true, copiesHidden: true, masked: true, noArrows: true }, 'partner marquee');
-    await evaluate("document.querySelectorAll('.project')[1].click()");
-    assert.ok(await evaluate("document.querySelector('dialog').open"));
-    assert.equal(await evaluate("document.querySelector('#detail-title').textContent"), await evaluate('content.projects[1].title'));
-    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-    await delay(150);
-    assert.equal(await evaluate("document.querySelector('dialog').open"), false);
     assert.equal(await evaluate("getComputedStyle(document.querySelector('.about .wrap')).gridTemplateColumns.split(' ').length"), 2);
     // 磁吸按钮：靠近被吸过去、文字多跟一点，移开弹回，点击散出涟漪；logo 用按钮的荧光绿。
     assert.ok(await evaluate("(() => { const mark = getComputedStyle(document.querySelector('.wordmark'), '::before').backgroundImage; return mark.includes('111112') && mark.includes('e0ff82'); })()"), 'logo mark matches favicon');
-    assert.equal(await evaluate("document.querySelector('.cta').textContent.trim()"), 'Get in touch ↗');
+    assert.equal(await evaluate("document.querySelector('.cta').textContent.trim()"), 'Get in Touch ↗');
     await evaluate("document.querySelector('.cta').scrollIntoView({block:'center',behavior:'instant'})");
     await delay(200);
     const cta = JSON.parse(await evaluate("JSON.stringify(document.querySelector('.cta').getBoundingClientRect())"));
@@ -271,7 +390,7 @@ const { openChrome } = require('./chrome.cjs');
     assert.equal(await evaluate("document.querySelector('.cta').style.transform"), '', 'magnet springs back to rest');
     await evaluate("document.querySelector('.cta').addEventListener('click', (event) => event.preventDefault(), { once: true }); document.querySelector('.cta').click()");
     assert.ok(await evaluate("document.querySelector('.cta .mag-ripple').classList.contains('is-popping')"), 'click ripple');
-    console.log('✓ click entrance, parallax, work rail, partner marquee, project dialog and Escape, magnetic buttons, favicon logo mark, hidden scrollbars');
+    console.log('✓ click entrance, parallax, curved work gallery and Escape, partner marquee, magnetic buttons, favicon logo mark, hidden scrollbars');
 
     // ---- 手机端 ----
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });

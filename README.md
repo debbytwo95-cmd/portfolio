@@ -13,6 +13,7 @@ UI 设计师作品集，单页静态网站，中英双语。
 | `npm install` | 首次使用时安装构建依赖（只需一次） |
 | `npm run images` | 把 `originals/` 里的原图压缩成网页用的 WebP，放进 `src/images/` |
 | `npm run build` | 把 `src/` 构建到 `dist/` |
+| `npm run dev` | 启动图片和内容预览，打开 http://localhost:4173 |
 | `npm run preview` | 本地预览 `dist/`，打开 http://localhost:4173 |
 | `npm run check` | 用无界面 Chrome 自动检查字体、布局、动效和交互 |
 | `npm test` | 构建并检查 |
@@ -20,7 +21,7 @@ UI 设计师作品集，单页静态网站，中英双语。
 ## 改内容
 
 几乎所有内容都在 **`src/js/content.js`**：姓名、邮箱、照片、首屏图片、项目、合作公司。
-图片放进 `src/images/`，在 `content.js` 里写 `'images/文件名.jpg'`。改完运行 `npm run build`。
+图片放进 `src/images/`，在 `content.js` 里写 `'images/文件名.jpg'`。启动 `npm run dev` 后，更换图片或编辑 `content.js`，保存并刷新网页即可。
 设计稿导出的大图先放进 `originals/` 的子文件夹（首屏用图放 `originals/hero/`），运行 `npm run images` 会缩小并转成 WebP 存到 `src/images/` 的同名子文件夹：`hero` 宽 720px，其他宽 1600px。
 首屏图片按比例分三组填写（`tunnelImages.portrait / landscape / square`），竖图只进竖方块、横图只进横方块、方图只进方块；每组 3–5 张即可，空着的组保持占位色，可以一组一组地换。
 

@@ -8,15 +8,26 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- BUILD:FONT_PRELOAD -->
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/gallery.css">
 </head>
 <body id="top">
 <a class="skip" href="#intro">Skip to content</a>
 <header class="header">
   <a class="wordmark" href="#top">EVELYN GAO</a>
   <nav aria-label="Main navigation">
-    <a href="#about">About</a>
-    <a href="#work">Work</a>
-    <a class="contact-nav" href="#contact">Contact ↗</a>
+    <a class="nav-link" href="#about" aria-label="About / 关于我">
+      <span class="nav-label-en" aria-hidden="true">About</span>
+      <span class="nav-label-zh" lang="zh-CN" aria-hidden="true">关于我</span>
+    </a>
+    <a class="nav-link" href="#work" aria-label="Work / 作品">
+      <span class="nav-label-en" aria-hidden="true">Work</span>
+      <span class="nav-label-zh" lang="zh-CN" aria-hidden="true">作品</span>
+    </a>
+    <a class="nav-link contact-nav" href="#contact" aria-label="Get in Touch / 立即联系">
+      <span class="nav-label-en" aria-hidden="true">Get in Touch</span>
+      <span class="nav-label-zh" lang="zh-CN" aria-hidden="true">立即联系</span>
+      <span class="nav-arrow" aria-hidden="true">↗</span>
+    </a>
   </nav>
 </header>
 <main>
@@ -32,15 +43,15 @@
 
   <div class="intro-track"><section class="intro" id="intro" aria-labelledby="intro-title">
     <div class="intro-grid">
-      <div class="tile art art-orbit" aria-hidden="true"></div>
-      <div class="tile art art-type" aria-hidden="true"></div>
-      <div class="tile art art-signal" aria-hidden="true"></div>
+      <div class="tile art art-orbit" data-intro-image="topLeft" aria-hidden="true"></div>
+      <div class="tile art art-type" data-intro-image="topCenter" aria-hidden="true"></div>
+      <div class="tile art art-signal" data-intro-image="topRight" aria-hidden="true"></div>
       <figure class="tile photo portrait" id="intro-photo"><span>PORTRAIT / 个人照片</span></figure>
-      <div class="tile art art-paper" aria-hidden="true"></div>
-      <div class="tile art art-signal" aria-hidden="true"></div>
-      <div class="tile art art-paper" aria-hidden="true"></div>
-      <div class="tile art art-orbit" aria-hidden="true"></div>
-      <div class="tile art art-type" aria-hidden="true"></div>
+      <div class="tile art art-paper" data-intro-image="rightEdge" aria-hidden="true"></div>
+      <div class="tile art art-signal" data-intro-image="leftLower" aria-hidden="true"></div>
+      <div class="tile art art-paper" data-intro-image="bottomLeft" aria-hidden="true"></div>
+      <div class="tile art art-orbit" data-intro-image="bottomCenter" aria-hidden="true"></div>
+      <div class="tile art art-type" data-intro-image="bottomRight" aria-hidden="true"></div>
     </div>
     <div class="intro-copy">
       <p class="eyebrow">UI design</p>
@@ -48,7 +59,7 @@
       <p class="cn" lang="zh-CN">用动效引导注意力，让交互更清晰。</p>
     </div>
     <div class="intro-copy practice">
-      <h2><span class="nowrap">No Perfect Design,</span><br><em>just Balance.</em></h2>
+      <h2><span class="nowrap">No Perfect Design,</span><br><span class="title-upright">just</span> <em>Balance.</em></h2>
       <p class="cn" lang="zh-CN"><span class="nowrap">没有完美的设计，</span><span class="nowrap">只有恰好的平衡。</span></p>
     </div>  </section>
 
@@ -57,7 +68,7 @@
       <figure class="portrait" id="about-photo"><span>PORTRAIT / 个人照片</span></figure>
       <div class="about-copy">
         <p class="eyebrow">About me / <span lang="zh-CN">关于我</span></p>
-        <h2 class="section-title" id="about-title">Designing interfaces that make sense.</h2>
+        <h2 class="section-title" id="about-title"><span class="about-title-lead">Designing Interfaces</span><br> <span class="title-upright">that</span> <em>Make Sense.</em></h2>
         <p class="cn" lang="zh-CN">我是一名 UI 设计师，关注布局、节奏、反馈与视觉系统如何让数字产品更清晰、更好用。我的创作涵盖界面设计、界面动效与视觉实验，也习惯用原型验证真实使用中的感受。</p>
         <div class="skills"><span>UI design</span><span>Motion design</span><span>Prototyping</span></div>
       </div>
@@ -65,19 +76,11 @@
   </section>
 
   <section class="work" id="work" aria-labelledby="work-title">
-    <div class="wrap">
-      <div class="section-head">
-        <div>
-          <p class="eyebrow" lang="zh-CN">作品预览</p>
-          <h2 class="section-title" id="work-title">Works</h2>
-        </div>
-        <div class="controls">
-          <button type="button" class="round" data-direction="-1" aria-controls="project-rail" aria-label="Previous projects">←</button>
-          <button type="button" class="round" data-direction="1" aria-controls="project-rail" aria-label="Next projects">→</button>
-        </div>
-      </div>
-      <div class="rail" id="project-rail" tabindex="0" role="region" aria-label="Scrollable project previews"></div>
+    <div class="wrap work-heading">
+      <p class="eyebrow" lang="zh-CN">作品预览</p>
+      <h2 class="section-title" id="work-title">Works</h2>
     </div>
+    <div class="library-arc-flow" id="work-gallery" data-appearance="light" aria-label="作品画廊"></div>
   </section>
 
   <section class="clients" id="clients" aria-labelledby="clients-title">
@@ -95,9 +98,9 @@
   <section class="contact" id="contact" aria-labelledby="contact-title">
     <div class="wrap">
       <p class="eyebrow">Contact / <span lang="zh-CN">联系我</span></p>
-      <h2 class="section-title" id="contact-title">Let’s make something move.</h2>
+      <h2 class="section-title" id="contact-title">Let’s Make<br> <em>Something New.</em></h2>
       <p class="cn" lang="zh-CN"><span class="nowrap">想聊一个项目，</span><span class="nowrap">或一起做点新的尝试？</span><span class="nowrap">欢迎来信。</span></p>
-      <a class="cta" id="email" href="mailto:hello@example.com">Get in touch <span aria-hidden="true">↗</span></a>
+      <a class="cta" id="email" href="mailto:hello@example.com">Get in Touch <span aria-hidden="true">↗</span></a>
     </div>
   </section>
 </main>
@@ -107,24 +110,26 @@
 <footer class="footer">
   <div class="wrap">
     <p>© <span data-name>Your Name</span> · UI Designer</p>
-    <a href="#top">Back to top / <span lang="zh-CN">回到顶部</span> ↑</a>
+    <a class="nav-link" href="#top" aria-label="Back to Top / 回到顶部">
+      <span class="nav-label-en" aria-hidden="true">Back to Top</span>
+      <span class="nav-label-zh" lang="zh-CN" aria-hidden="true">回到顶部</span>
+      <span class="nav-arrow" aria-hidden="true">↑</span>
+    </a>
   </div>
 </footer>
 
-<dialog id="project-detail" aria-labelledby="detail-title">
-  <div class="dialog-head">
-    <p class="eyebrow" id="detail-type"></p>
-    <form method="dialog"><button class="round" aria-label="Close project details" autofocus>×</button></form>
+<dialog class="work-detail" id="work-detail" aria-labelledby="work-detail-title">
+  <div class="work-detail-panel">
+    <button type="button" class="arc-flow-close" aria-label="关闭项目详情" autofocus><span class="arc-flow-close-icon" aria-hidden="true"></span></button>
+    <h2 class="section-title" id="work-detail-title"></h2>
+    <img alt="">
   </div>
-  <h2 id="detail-title"></h2>
-  <p class="cn" id="detail-title-zh" lang="zh-CN"></p>
-  <div id="detail-cover"></div>
-  <p class="detail" id="detail-en"></p>
-  <p class="detail cn" id="detail-zh" lang="zh-CN"></p>
 </dialog>
 
 <script src="js/content.js"></script>
 <script src="js/main.js"></script>
+<script src="js/effect.js"></script>
+<script src="js/work-gallery.js"></script>
 <script src="js/magnetic.js"></script>
 </body>
 </html>

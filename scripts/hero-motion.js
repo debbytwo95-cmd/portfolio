@@ -27,25 +27,41 @@ function sizeTunnel() {
 }
 // 按方块比例分配首屏图片：竖图进竖方块、横图进横方块、方图进方块；某组为空时，这组方块保持占位色。
 const tunnelShape = (aspect) => aspect < 1 ? 'portrait' : aspect > 1 ? 'landscape' : 'square';
+const rotatingTunnelImages = [];
 function assignTunnelImages(source) {
   const groups = Array.isArray(source)
     ? { portrait: source, landscape: source, square: source }
     : { portrait: [], landscape: [], square: [], ...source };
+  const counts = { portrait: 0, landscape: 0, square: 0 };
   const used = { portrait: 0, landscape: 0, square: 0 };
+  rotatingTunnelImages.length = 0;
+  for (const image of imgs) counts[tunnelShape(image.aspect)]++;
   for (const image of imgs) {
     const shape = tunnelShape(image.aspect);
     const pool = groups[shape] || [];
-    const style = image.el.style;
     if (pool.length === 0) {
-      style.backgroundImage = style.backgroundSize = style.backgroundPosition = '';
+      setDecorativeImage(image.el, '');
       continue;
     }
-    style.backgroundImage = 'url(' + JSON.stringify(pool[used[shape]++ % pool.length]) + ')';
-    style.backgroundSize = 'cover';
-    style.backgroundPosition = 'center';
+    const index = used[shape]++;
+    setDecorativeImage(image.el, pool[index % pool.length]);
+    if (pool.length > counts[shape]) {
+      rotatingTunnelImages.push({ image, pool, index, step: counts[shape], lap: Math.floor(image.p0 + tunnel.P) });
+    }
   }
 }
 assignTunnelImages(content.tunnelImages || []);
+
+// 素材多于方块时，在方块回到淡入起点时换图。
+function rotateTunnelImages() {
+  for (const slot of rotatingTunnelImages) {
+    const lap = Math.floor(slot.image.p0 + tunnel.P);
+    if (lap === slot.lap) continue;
+    slot.index = (slot.index + (lap - slot.lap) * slot.step) % slot.pool.length;
+    slot.lap = lap;
+    setDecorativeImage(slot.image.el, slot.pool[slot.index]);
+  }
+}
 
 const scrollHint = query('.scroll-link');
 const introCopy = query('.intro-copy');
@@ -68,6 +84,7 @@ function renderEntrance(time) {
   tunnel.opacity = 1 - prog(time, TL.tunnelFade);
 
   const move = prog(time, TL.cardsMove);
+  setHeaderEntrance(move);
   const opacity = prog(time, TL.cardsOpacity);
   tiles.forEach((tile, index) => {
     const [x, y] = entranceOffsets[index];
@@ -101,6 +118,7 @@ function finishEntrance(jump) {
     if (updateHash && location.hash !== '#intro') history.pushState(null, '', '#intro');
     window.scrollTo({ top: intro.offsetTop, behavior: 'instant' });
   }
+  setHeaderEntrance(0);
   queuePortraitScroll();
 }
 
@@ -136,12 +154,13 @@ function drawHero(now) {
     advanceTunnel(reduced.matches ? 0 : delta, 1, 1);
   }
 
+  rotateTunnelImages();
   renderTunnel();
   if (transfer || (heroInView && !reduced.matches)) queueHero();
 }
 
 function canEnter() {
-  return !reduced.matches && window.scrollY <= 2 && !projectDialog.open;
+  return !reduced.matches && window.scrollY <= 2 && !query('#work-detail[open]');
 }
 
 window.addEventListener('wheel', (event) => {
@@ -177,7 +196,7 @@ scrollHint.addEventListener('click', (event) => {
   startEntrance(true);
 });
 
-query('.header').addEventListener('click', (event) => {
+header.addEventListener('click', (event) => {
   if (transfer && event.target.closest('a')) finishEntrance(false);
 });
 

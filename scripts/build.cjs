@@ -11,6 +11,7 @@ const root = path.resolve(__dirname, '..');
 const src = (...parts) => path.join(root, 'src', ...parts);
 const dist = (...parts) => path.join(root, 'dist', ...parts);
 const read = (file) => fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').replace(/\r/g, '');
+const dataUri = (type, file) => 'data:' + type + ';base64,' + fs.readFileSync(file).toString('base64');
 
 // 每处替换都必须命中，防止源码改动后构建悄悄失效。
 function replaceOnce(text, search, replacement, label) {
@@ -82,6 +83,27 @@ function buildMotion() {
   return replaceOnce(hero, '/* REUSED_MOTION */', reused, 'hero-motion placeholder');
 }
 
+// 图片和关闭图标内嵌后，离线打开页面也能创建 WebGL 纹理。
+function buildWorkGallery() {
+  const icon = dataUri('image/svg+xml', src('assets', 'icons', 'x-close.svg'));
+  const css = read(src('css', 'gallery.css')).replaceAll('../assets/icons/x-close.svg', icon);
+  const effect = read(src('js', 'effect.js'));
+  const types = new Map([['.avif', 'image/avif'], ['.gif', 'image/gif'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.png', 'image/png'], ['.webp', 'image/webp']]);
+  const folder = src('images', 'works');
+  const items = fs.readdirSync(folder, { withFileTypes: true })
+    .filter((file) => file.isFile() && types.has(path.extname(file.name).toLowerCase()))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+    .map(({ name }) => ({
+      alt: path.parse(name).name,
+      src: dataUri(types.get(path.extname(name).toLowerCase()), path.join(folder, name)),
+    }));
+  const gallery = replaceOnce(read(src('js', 'work-gallery.js')), '/* BUILD:WORK_ITEMS */ []', JSON.stringify(items), 'work gallery items');
+  new vm.Script(effect + '\n' + gallery, { filename: 'dist/js (effect.js + work-gallery.js)' });
+  fs.writeFileSync(dist('css', 'gallery.css'), css);
+  fs.writeFileSync(dist('js', 'effect.js'), effect);
+  fs.writeFileSync(dist('js', 'work-gallery.js'), gallery);
+}
+
 // ---------- 主流程 ----------
 (async () => {
   const started = Date.now();
@@ -106,6 +128,7 @@ function buildMotion() {
   const magnetic = read(src('js', 'magnetic.js'));
   new vm.Script(magnetic, { filename: 'dist/js/magnetic.js' });
   fs.writeFileSync(dist('js', 'magnetic.js'), magnetic);
+  buildWorkGallery();
 
   fs.copyFileSync(src('favicon.svg'), dist('favicon.svg'));
   if (fs.existsSync(src('images'))) fs.cpSync(src('images'), dist('images'), { recursive: true });

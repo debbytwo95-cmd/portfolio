@@ -115,7 +115,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) settle(); });
   reduced.addEventListener('change', settle);
 
-  document.querySelectorAll('.contact-nav, .cta, .round').forEach((button) => mount(button));
+  document.querySelectorAll('.cta').forEach((button) => mount(button));
   const scrollLink = document.querySelector('.scroll-link');
   mount(scrollLink.querySelector('b'), scrollLink);
   window.magneticButtons = { magnets, config };

@@ -3,6 +3,20 @@ const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 document.querySelectorAll('[data-name]').forEach((element) => { element.textContent = content.name; });
 query('#email').href = 'mailto:' + content.email;
 
+const header = query('.header');
+let headerEntrance = 0;
+const updateHeader = () => {
+  const progress = Math.max(headerEntrance, Math.min(1, window.scrollY / 96));
+  header.style.setProperty('--nav-glass', progress.toFixed(3));
+};
+function setHeaderEntrance(progress) {
+  headerEntrance = progress;
+  updateHeader();
+}
+window.addEventListener('scroll', updateHeader, { passive: true });
+window.addEventListener('pageshow', updateHeader);
+updateHeader();
+
 function setImage(container, path, alt) {
   if (!path) return;
   const image = document.createElement('img');
@@ -10,6 +24,19 @@ function setImage(container, path, alt) {
   image.addEventListener('load', () => container.replaceChildren(image), { once: true });
   image.src = path;
 }
+
+function setDecorativeImage(container, path) {
+  const existing = container.firstElementChild;
+  if (!path) {
+    existing?.remove();
+    return;
+  }
+  const image = existing || document.createElement('img');
+  image.alt = '';
+  if (image.getAttribute('src') !== path) image.src = path;
+  if (!existing) container.append(image);
+}
+
 setImage(query('#intro-photo'), content.introPhoto, content.name);
 const portraitPath = content.introPhoto || content.aboutPhoto;
 setImage(query('#about-photo'), content.aboutPhoto || portraitPath, content.name);
@@ -23,43 +50,6 @@ if (separateAboutPhoto) {
   arrival.style.opacity = 0;
   flight.append(arrival);
   setImage(arrival, content.aboutPhoto, '');
-}
-
-function createCover(project) {
-  const cover = document.createElement('div');
-  cover.className = 'cover art art-' + project.art;
-  const label = document.createElement('span');
-  label.textContent = project.type;
-  cover.append(label);
-  setImage(cover, project.image, project.title);
-  return cover;
-}
-
-const projectRail = query('#project-rail');
-const projectDialog = query('#project-detail');
-for (const project of content.projects) {
-  const card = document.createElement('button');
-  card.type = 'button';
-  card.className = 'project';
-  card.setAttribute('aria-haspopup', 'dialog');
-  card.append(createCover(project));
-  const caption = document.createElement('div');
-  caption.className = 'project-caption';
-  caption.innerHTML = '<span><strong></strong><small class="cn" lang="zh-CN"></small></span><i aria-hidden="true">↗</i>';
-  caption.querySelector('strong').textContent = project.title;
-  caption.querySelector('small').textContent = project.zh;
-  card.append(caption);
-  card.addEventListener('click', () => {
-    query('#detail-type').textContent = project.type + ' / Concept study';
-    query('#detail-title').textContent = project.title;
-    query('#detail-title-zh').textContent = project.zh;
-    query('#detail-cover').replaceChildren(createCover(project));
-    query('#detail-en').textContent = project.detail;
-    query('#detail-zh').textContent = project.detailZh;
-    projectDialog.showModal();
-    projectDialog.scrollTop = 0;
-  });
-  projectRail.append(card);
 }
 
 // 合作公司：一组 logo 自动向左循环滚动。整组复制到铺满宽度再多一份，动画每次正好移动一组的宽度，首尾无缝衔接。
@@ -95,32 +85,11 @@ new ResizeObserver(layoutMarquee).observe(clientRail);
 reduced.addEventListener('change', layoutMarquee);
 layoutMarquee();
 
-{
-  const rail = projectRail; // 作品列表：左右箭头翻页
-  const controls = [...document.querySelectorAll('[aria-controls="' + rail.id + '"]')];
-  const updateControls = () => {
-    controls[0].disabled = rail.scrollLeft < 2;
-    controls[1].disabled = Math.ceil(rail.scrollLeft + rail.clientWidth) >= rail.scrollWidth - 1;
-  };
-  for (const control of controls) {
-    control.addEventListener('click', () => {
-      const item = rail.firstElementChild;
-      if (!item) return;
-      const step = item.offsetWidth + parseFloat(getComputedStyle(rail).columnGap);
-      rail.scrollBy({ left: Number(control.dataset.direction) * step, behavior: reduced.matches ? 'instant' : 'smooth' });
-    });
-  }
-  rail.addEventListener('scroll', updateControls, { passive: true });
-  new ResizeObserver(updateControls).observe(rail);
-  updateControls();
-}
-
 const intro = query('.intro');
 const tiles = [...document.querySelectorAll('.tile')];
 const drift = [62, 72, 48, 100, 34, 68, 44, 64, 48];
 
-// 第二屏的装饰方块（个人照片除外）从首屏图片里挑图：先按方块当前的横竖比例选同组、没用过的图，
-// 同组用完再借相近的一组，尽量不重复。方块比例随屏幕变化，所以尺寸变了会重新挑。
+// 第二屏的装饰方块优先使用指定的图片。其余方块从首屏图片里按当前比例挑图，尽量不重复。
 const introShape = (tile) => {
   const ratio = tile.offsetWidth / tile.offsetHeight;
   return ratio < .92 ? 'portrait' : ratio > 1.1 ? 'landscape' : 'square';
@@ -135,16 +104,18 @@ function assignIntroImages() {
   const groups = Array.isArray(source)
     ? { portrait: source, landscape: source, square: source }
     : { portrait: [], landscape: [], square: [], ...source };
-  const used = new Set();
+  const selected = content.introImages || {};
+  const used = new Set(tiles.filter((tile) => tile.offsetWidth).map((tile) => selected[tile.dataset.introImage]).filter(Boolean));
   const cycle = { portrait: 0, landscape: 0, square: 0 };
   for (const tile of tiles) {
     if (tile.classList.contains('photo') || !tile.offsetWidth) { delete tile.dataset.shape; continue; }
     const shape = introShape(tile);
-    const unused = introPreference[shape].flatMap((name) => groups[name] || []).find((file) => !used.has(file));
     const own = groups[shape] || [];
-    const file = unused || (own.length ? own[cycle[shape]++ % own.length] : '');
+    const file = selected[tile.dataset.introImage]
+      || introPreference[shape].flatMap((name) => groups[name] || []).find((candidate) => !used.has(candidate))
+      || (own.length ? own[cycle[shape]++ % own.length] : '');
     if (file) used.add(file);
-    tile.style.backgroundImage = file ? 'url(' + JSON.stringify(file) + ')' : '';
+    setDecorativeImage(tile, file);
     tile.dataset.shape = shape;
   }
 }
@@ -194,11 +165,18 @@ function renderGridStory(track, position, now, active) {
   const s = active ? Math.max(0, position) : 0;
   const dt = storyTick ? Math.min((now - storyTick) / 1000, .05) : 1 / 60;
   storyTick = now;
-  for (const cue of [firstExit, nextEntry]) {
-    const target = Number(s >= cue.at);
+  const advanceCue = (cue, target, seconds = cue.seconds) => {
     const direction = target ? 1 : -1;
-    cue.value = active ? clamp01(cue.value + direction * dt / cue.seconds) : 0;
-    if (cue.value !== target) queuePortraitScroll();
+    cue.value = active ? clamp01(cue.value + direction * dt / seconds) : 0;
+    if (active && cue.value !== Number(target)) queuePortraitScroll();
+  };
+  // 先更新正在退出的文案，完全淡出后才放行另一段。
+  if (s >= nextEntry.at) {
+    advanceCue(firstExit, true);
+    advanceCue(nextEntry, firstExit.value === 1);
+  } else {
+    advanceCue(nextEntry, false, .24);
+    advanceCue(firstExit, s >= firstExit.at || nextEntry.value > 0);
   }
   const drift = -72 * clamp01((s - 450) / 2500);
   const cardScale = Math.min(U, W / 1388 * 1.35);

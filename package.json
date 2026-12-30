@@ -6,6 +6,7 @@
   "scripts": {
     "images": "node scripts/images.cjs",
     "build": "node scripts/build.cjs",
+    "dev": "npm run build && node scripts/serve.cjs --live",
     "preview": "node scripts/serve.cjs",
     "check": "node scripts/check.cjs",
     "test": "npm run build && npm run check"
