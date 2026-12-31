@@ -52,11 +52,20 @@ const content = {
       'images/hero/hero-square-05.webp'
     ]
   },
+  // 合作公司 Logo 放在 src/images/logo/。同名替换后刷新本地开发预览即可。
+  // 文件名或格式有变化时，更新对应的 image 路径。name 用于图片替代文字。
   companies: [
-    { name: 'Company 01', image: '' },
-    { name: 'Company 02', image: '' },
-    { name: 'Company 03', image: '' },
-    { name: 'Company 04', image: '' },
-    { name: 'Company 05', image: '' }
+    { name: 'Logo 01', image: 'images/logo/logo-01.svg' },
+    { name: 'Logo 02', image: 'images/logo/logo-02.svg' },
+    { name: 'Logo 03', image: 'images/logo/logo-03.svg' },
+    { name: 'Logo 04', image: 'images/logo/logo-04.svg' },
+    { name: 'Logo 05', image: 'images/logo/logo-05.svg' },
+    { name: 'Logo 06', image: 'images/logo/logo-06.svg' },
+    { name: 'Logo 07', image: 'images/logo/logo-07.svg' },
+    { name: 'Logo 08', image: 'images/logo/logo-08.svg' },
+    { name: 'Logo 09', image: 'images/logo/logo-09.svg' },
+    { name: 'Logo 10', image: 'images/logo/logo-10.svg' },
+    { name: 'Logo 11', image: 'images/logo/logo-11.svg' },
+    { name: 'Logo 12', image: 'images/logo/logo-12.svg' }
   ]
 };

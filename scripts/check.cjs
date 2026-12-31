@@ -67,6 +67,7 @@ const { openChrome } = require('./chrome.cjs');
       introDuration: 42, introRing: 190, introCard: 120,
     });
     assert.equal(await evaluate("document.querySelectorAll('#client-rail .marquee-group:first-child .logo-tile').length"), await evaluate('content.companies.length'));
+    assert.ok(await evaluate("!!document.querySelector('#about + #clients + #work') && !document.querySelector('#clients :is(h2, .eyebrow)')"), 'partner logos sit between About and Works without a visible heading');
     assert.ok(await evaluate("document.querySelectorAll('.ti').length > 20"), 'tunnel images rendered');
     // 首屏图片按比例分配：竖图只进竖方块、横图只进横方块、方图只进方块；空组保持占位色。
     const tunnelAssignment = await evaluate(`(() => {
@@ -144,7 +145,7 @@ const { openChrome } = require('./chrome.cjs');
     assert.deepEqual(tunnelAssignment, { matched: true, uncropped: true, portraitsAlternate: true, emptyGroupsKeepPlaceholder: true, overflowAppearsOnNextCycle: true, contentApplied: true }, 'tunnel images keep their proportions and rotate by shape');
     assert.equal(await evaluate("document.querySelector('#email').getAttribute('href')"), await evaluate("'mailto:' + content.email"));
     const { root } = await send('DOM.getDocument');
-    for (const [selector, family] of [['.hero-hello', 'Urbanist'], ['.hero-im', 'Urbanist'], ['.header .nav-label-en', 'Inter'], ['.wordmark', 'Stack Sans Headline'], ['#intro-title', 'Urbanist'], ['.practice .title-upright', 'Urbanist'], ['.about-title-lead', 'Urbanist'], ['#about-title .title-upright', 'Urbanist'], ['#work-title', 'Urbanist'], ['#clients-title', 'Urbanist'], ['#contact-title', 'Urbanist']]) {
+    for (const [selector, family] of [['.hero-hello', 'Urbanist'], ['.hero-im', 'Urbanist'], ['.header .nav-label-en', 'Inter'], ['.wordmark', 'Stack Sans Headline'], ['#intro-title', 'Urbanist'], ['.practice .title-upright', 'Urbanist'], ['.about-title-lead', 'Urbanist'], ['#about-title .title-upright', 'Urbanist'], ['#work-title', 'Urbanist'], ['#contact-title', 'Urbanist']]) {
       const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector });
       const { fonts } = await send('CSS.getPlatformFontsForNode', { nodeId });
       const compact = family.replace(/ /g, '');
@@ -157,7 +158,7 @@ const { openChrome } = require('./chrome.cjs');
       const { fonts } = await send('CSS.getPlatformFontsForNode', { nodeId });
       assert.ok(fonts.some((font) => font.familyName.includes('Times New Roman') && font.glyphCount > 0), selector + ': ' + JSON.stringify(fonts));
     }
-    assert.deepEqual(await evaluate("['#about-title','#work-title','#clients-title','#contact-title'].map(s=>getComputedStyle(document.querySelector(s)).fontStyle)"), Array(4).fill('normal'));
+    assert.deepEqual(await evaluate("['#about-title','#work-title','#contact-title'].map(s=>getComputedStyle(document.querySelector(s)).fontStyle)"), Array(3).fill('normal'));
     assert.equal(await evaluate("document.querySelector('#about-title').textContent"), 'Designing Interfaces that Make Sense.');
     assert.ok(await evaluate("[...document.querySelectorAll('body, .cn, .cta, .scroll-link b')].every(node => getComputedStyle(node).fontSize === '15px')"), 'body text, Chinese copy, contact button and scroll arrow use 15px');
     assert.deepEqual(await evaluate("['#intro-title em','.practice .title-upright','.practice em','#about-title .title-upright','#about-title em','#contact-title em'].map(s=>getComputedStyle(document.querySelector(s)).fontStyle)"), ['italic', 'normal', 'italic', 'normal', 'italic', 'italic']);
@@ -192,7 +193,7 @@ const { openChrome } = require('./chrome.cjs');
         const r = line.getBoundingClientRect(), b = box.getBoundingClientRect(), pad = parseFloat(getComputedStyle(box).paddingLeft);
         return line.textContent === 'No Perfect Design,' && r.height < parseFloat(getComputedStyle(line.parentElement).fontSize) * 1.5 && r.left >= b.left + pad - 1 && r.right <= b.right - pad + 1;
       })()`), 'No Perfect Design fits on one line at ' + width + 'x' + height);
-      const titleSizes = await evaluate("['#intro-title','.practice h2','#about-title','#work-title','#clients-title','#contact-title'].map(s=>getComputedStyle(document.querySelector(s)).fontSize)");
+      const titleSizes = await evaluate("['#intro-title','.practice h2','#about-title','#work-title','#contact-title'].map(s=>getComputedStyle(document.querySelector(s)).fontSize)");
       assert.equal(new Set(titleSizes).size, 1, 'section titles share one size at ' + width + 'x' + height + ': ' + titleSizes);
       const storyTitleStyles = await evaluate("['#intro-title','.practice h2','#about-title'].map(s=>{const style=getComputedStyle(document.querySelector(s));return [style.lineHeight,style.color].join(' ');})");
       assert.equal(new Set(storyTitleStyles).size, 1, 'story and About titles share line height and color at ' + width + 'x' + height);

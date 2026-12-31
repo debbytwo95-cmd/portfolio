@@ -22,9 +22,7 @@ section[id]{scroll-margin-top:5rem}
 .skip{position:fixed;left:1rem;top:1rem;z-index:30;background:var(--accent);color:var(--ink);padding:.6rem 1rem;transform:translateY(-180%)}
 .skip:focus{transform:none}
 .header{position:fixed;inset:0 0 auto;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:.8rem;padding:1rem var(--gutter)}
-.header::before,.header::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;transition:opacity .18s ease-out}
-.header::before{background:linear-gradient(#fffffff2,transparent);opacity:calc(1 - var(--nav-glass,0))}
-.header::after{background:linear-gradient(120deg,#ffffff32,transparent 48%,#ffffff18),linear-gradient(180deg,#ffffffa6,#ffffff73 50%,transparent);box-shadow:inset 0 1px 0 #ffffffb3;-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);-webkit-mask-image:linear-gradient(#000 50%,transparent);mask-image:linear-gradient(#000 50%,transparent);opacity:var(--nav-glass,0)}
+.header::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:#ffffff80;box-shadow:inset 0 1px 0 #ffffffb3;-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);opacity:var(--nav-glass,0);transition:opacity .18s ease-out}
 .wordmark{display:inline-flex;align-items:center;gap:.55rem;font:600 .82rem "Stack Sans Headline",var(--display);letter-spacing:-.02em;white-space:nowrap;text-transform:uppercase}
 /* logo 标记与网站图标 favicon.svg 相同：深色圆角底 + 荧光绿菱形 */
 .wordmark::before{content:"";flex:none;width:1.4rem;aspect-ratio:1;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23111112%27/%3E%3Crect x=%2710%27 y=%2710%27 width=%2712%27 height=%2712%27 fill=%27%23e0ff82%27 transform=%27rotate(45 16 16)%27/%3E%3C/svg%3E") center/contain no-repeat}
@@ -87,7 +85,7 @@ section[id]{scroll-margin-top:5rem}
 .tile[data-intro-image="bottomRight"]{--left:87%;--top:84%;--width:15%;--height:27%}
 .intro-copy{grid-area:1/1;position:relative;z-index:1;justify-self:center;text-align:center;padding:1.5rem;width:min(88%,58rem)}
 /* 使用 Urbanist 的板块标题共用字号、行高和颜色 */
-.intro-copy h2,#about-title,#work-title,#clients-title,#contact-title{color:var(--ink);font:normal 600 var(--title-size)/1.022 "Urbanist",var(--display);letter-spacing:-.02em}
+.intro-copy h2,#about-title,#work-title,#contact-title{color:var(--ink);font:normal 600 var(--title-size)/1.022 "Urbanist",var(--display);letter-spacing:-.02em}
 .intro-copy h2{margin:.6rem 0 .8rem}
 .intro-copy h2 em,#about-title em,#contact-title em{font-family:var(--serif);font-weight:400;font-style:italic;letter-spacing:-.01em}
 .intro-copy .cn{color:var(--muted)}
@@ -99,7 +97,7 @@ section[id]{scroll-margin-top:5rem}
 #tunnel .ti:has(>img),.intro-grid .art:has(>img){display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);background:none}
 .ti:has(>img){outline:none}
 .intro-grid .art:has(>img){border-color:transparent}
-.ti>img,.intro-grid .art>img,.logo-tile>img{place-self:center;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain}
+.ti>img,.intro-grid .art>img{place-self:center;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain}
 .art-orbit{background-image:radial-gradient(ellipse at 62% 47%,#f6f4fa 0 16%,transparent 17%),repeating-radial-gradient(ellipse at 62% 47%,#c9bfdc 0 3%,#b3a5cf 4% 5%,#ebe7f3 6% 10%)}
 .art-signal{background-image:repeating-linear-gradient(114deg,transparent 0 9%,#ffffff99 10% 10.5%,transparent 11% 20%),radial-gradient(ellipse at 20% 100%,#c9dc8e,#e4eecb 52%,#f1f5e6)}
 .art-type{background-image:repeating-linear-gradient(25deg,#ffffff00 0 6%,#ffffff8c 7% 9%,#ffffff00 11% 15%),radial-gradient(ellipse at 72% 18%,#f6e3d2,#e2c0a6 54%,#cfa588)}
@@ -122,17 +120,16 @@ section[id]{scroll-margin-top:5rem}
 .skills{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.5rem}
 .skills span{display:inline-flex;align-items:center;gap:.375rem;border:1px solid var(--line);border-radius:99px;padding:.3rem .65rem;font: .75rem var(--ui);color:var(--muted)}
 .skills span::before{content:"";flex:none;width:.25rem;aspect-ratio:1;border-radius:50%;background:var(--skill-dot)}
-.work + .clients{position:relative;margin-top:calc(-1 * min(4vw,7svh,5rem));background:var(--bg)}
-.clients .wrap{padding-block:clamp(1.25rem,2vw,2rem) clamp(3.5rem,8vw,8rem)}
-.clients .section-head{text-align:center;margin-bottom:2rem}
+.clients .wrap{padding-block:clamp(1rem,2vw,2rem) clamp(2rem,5vw,6rem)}
 /* 合作公司自动轮播：两侧渐变遮罩盖住进出的 logo 边缘 */
-.marquee{--fade:clamp(3rem,12%,9rem);overflow:hidden;padding-block:4px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fade),#000 calc(100% - var(--fade)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--fade),#000 calc(100% - var(--fade)),transparent)}
+.marquee{--fade:clamp(3rem,12%,9rem);overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fade),#000 calc(100% - var(--fade)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--fade),#000 calc(100% - var(--fade)),transparent)}
 .marquee-track{display:flex;width:max-content;animation:marquee var(--duration,40s) linear infinite}
 .marquee:hover .marquee-track{animation-play-state:paused}
 .marquee-group{display:flex;gap:clamp(.75rem,2vw,1.6rem);padding-right:clamp(.75rem,2vw,1.6rem)}
 @keyframes marquee{to{transform:translateX(calc(-1 * var(--loop,0px)))}}
 @media(prefers-reduced-motion:reduce){.marquee{overflow-x:auto}.marquee-track{animation:none}}
-.logo-tile{flex:0 0 clamp(9rem,20vw,17rem);aspect-ratio:1.9;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:1.2rem;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:.8rem var(--ui);letter-spacing:.12em}
+.logo-tile{flex:0 0 clamp(5.5rem,10vw,9rem);aspect-ratio:11/4;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;color:var(--muted);font:.8rem var(--ui);letter-spacing:.12em}
+.logo-tile>img{object-fit:contain}
 .contact .wrap{padding-block:clamp(4rem,10vw,10rem)}
 .contact .cn{margin-bottom:1.65rem}
 .cta{display:inline-flex;gap:1.2rem;align-items:center;border-radius:99px;padding:.85rem 1.2rem;background:var(--accent);color:var(--ink);font-weight:500}
@@ -169,5 +166,5 @@ section[id]{scroll-margin-top:5rem}
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .tile{transition:none}
-  .header::before,.header::after,.nav-label-en,.nav-label-zh{transition:none}
+  .header::after,.nav-label-en,.nav-label-zh{transition:none}
 }
